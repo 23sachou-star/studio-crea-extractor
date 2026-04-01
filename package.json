@@ -1,0 +1,15 @@
+{
+  "name": "studio-crea-extractor",
+  "version": "2.0.0",
+  "description": "STUDIO CREA EXTRACTOR — Extract logos, colors, images & fonts from any website",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  },
+  "dependencies": {
+    "express": "^4.18.2"
+  }
+}
