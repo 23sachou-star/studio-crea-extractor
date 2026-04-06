@@ -196,6 +196,27 @@ a{color:var(--accent);text-decoration:none;}
 .ph-btns{display:flex;gap:4px;margin-top:6px;}
 .ph-btn{flex:1;padding:4px 8px;font-size:11px;font-family:'Inter',sans-serif;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:3px;transition:all var(--transition);}
 .ph-btn:hover{border-color:var(--accent);color:var(--accent);}
+/* Video cards */
+.vid-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;}
+.vid-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;transition:box-shadow var(--transition),border-color var(--transition);}
+.vid-card:hover{box-shadow:var(--shadow-md);border-color:var(--border-hover);}
+.vid-preview{position:relative;height:170px;background:#000;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.vid-preview video{width:100%;height:100%;object-fit:contain;}
+.vid-preview .vid-embed-badge{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);color:#fff;font-size:10px;padding:3px 8px;border-radius:4px;font-weight:600;}
+.vid-preview .vid-play{position:absolute;width:48px;height:48px;background:rgba(255,255,255,.9);border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:transform .2s;}
+.vid-play:hover{transform:scale(1.1);}
+.vid-play svg{width:20px;height:20px;fill:var(--text);margin-left:3px;}
+.vid-meta{padding:10px 12px;}
+.vid-type-pill{display:inline-block;padding:2px 6px;font-size:10px;font-weight:600;font-family:'JetBrains Mono',monospace;border-radius:4px;text-transform:uppercase;margin-right:4px;}
+.vid-type-pill.vt-mp4{background:#fee2e2;color:#dc2626;}
+.vid-type-pill.vt-webm{background:#fef3c7;color:#d97706;}
+.vid-type-pill.vt-embed{background:#e0e7ff;color:#4f46e5;}
+.vid-type-pill.vt-other{background:var(--surface-alt);color:var(--text-muted);}
+.vid-btns{display:flex;gap:6px;margin-top:8px;}
+.vid-btn{flex:1;padding:6px 10px;font-size:11px;font-family:'Inter',sans-serif;border:1px solid var(--border);border-radius:6px;background:var(--surface);color:var(--text-secondary);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:4px;transition:all var(--transition);}
+.vid-btn:hover{border-color:var(--accent);color:var(--accent);}
+.vid-btn.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+.vid-btn.primary:hover{background:var(--accent-hover);}
 
 /* ─── Fonts Panel ────────────────────────────────────────────────────── */
 .font-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px;margin-bottom:14px;}
@@ -291,6 +312,7 @@ a{color:var(--accent);text-decoration:none;}
     <div class="stat-box" id="sb-col"><div class="stat-n" id="sn-col">0</div></div>
     <div class="stat-box" id="sb-img"><div class="stat-n" id="sn-img">0</div></div>
     <div class="stat-box" id="sb-fnt"><div class="stat-n" id="sn-fnt">0</div></div>
+    <div class="stat-box" id="sb-vid"><div class="stat-n" id="sn-vid">0</div></div>
   </div>
 
   <!-- ─── Tab Bar ─────────────────────────────────────────────────── -->
@@ -299,6 +321,7 @@ a{color:var(--accent);text-decoration:none;}
     <button class="tab lnav-btn" id="ln-col" onclick="showPanel('col',this)">Couleurs <span class="tab-badge" id="ln-col-n">0</span></button>
     <button class="tab lnav-btn" id="ln-img" onclick="showPanel('img',this)">Images <span class="tab-badge" id="ln-img-n">0</span></button>
     <button class="tab lnav-btn" id="ln-fnt" onclick="showPanel('fnt',this)">Polices <span class="tab-badge" id="ln-fnt-n">0</span></button>
+    <button class="tab lnav-btn" id="ln-vid" onclick="showPanel('vid',this)">Vidéos <span class="tab-badge" id="ln-vid-n">0</span></button>
   </div>
 
   <!-- ─── Welcome ─────────────────────────────────────────────────── -->
@@ -372,6 +395,12 @@ a{color:var(--accent);text-decoration:none;}
     <div id="font-cards"></div>
   </div>
 
+  <!-- ─── Panel: Videos ───────────────────────────────────────────── -->
+  <div class="panel" id="panel-vid">
+    <div class="img-section-title">Vidéos détectées <span class="badge" id="cnt-vid">0</span></div>
+    <div class="vid-grid" id="vid-grid"></div>
+  </div>
+
   <!-- ─── Export Bar ──────────────────────────────────────────────── -->
   <div class="export-bar" id="left-exports" style="display:none">
     <div class="export-btns">
@@ -391,7 +420,7 @@ a{color:var(--accent);text-decoration:none;}
 if(!AbortSignal.timeout){AbortSignal.timeout=function(ms){const c=new AbortController();setTimeout(()=>c.abort(new DOMException('TimeoutError','TimeoutError')),ms);return c.signal;};}
 
 const API=window.location.origin;
-let D={svg:null,pngUrl:null,svgs:[],colors:{top5:[],all:[]},images:{bgs:[],phs:[],all:[]},fonts:[],url:''};
+let D={svg:null,pngUrl:null,svgs:[],colors:{top5:[],all:[]},images:{bgs:[],phs:[],all:[]},fonts:[],videos:[],url:''};
 let BG_IMGS=[],PH_IMGS=[];
 
 // ── helpers ──
@@ -677,6 +706,103 @@ function filterI(type,btn){
   else{sb.style.display='none';sp.style.display='';renderPH(PH_IMGS);}
 }
 
+// ── VIDEOS ──
+const VID_EXTS=['mp4','webm','ogg','mov','m4v','avi'];
+function getVidType(url){const ext=getExt(url);if(VID_EXTS.includes(ext))return ext;if(/\.m3u8/i.test(url))return 'hls';return 'other';}
+
+function extractVideos(doc,base){
+  const vidMap=new Map();
+  const add=(src,type,poster,from)=>{
+    if(!src)return;src=src.trim();
+    if(/^(data:|javascript:|#|about:|blob:)/.test(src))return;
+    const url=resolveUrl(src,base);if(!url)return;
+    if(vidMap.has(url))return;
+    const name=decodeURIComponent(url.split('/').pop().split('?')[0].split('#')[0])||'video';
+    const vtype=getVidType(url);
+    vidMap.set(url,{url,name,type:type||vtype,poster:poster?resolveUrl(poster,base):null,from,downloadable:VID_EXTS.includes(vtype)});
+  };
+  // <video src="...">
+  doc.querySelectorAll('video[src]').forEach(el=>{
+    add(el.getAttribute('src'),'','',el.getAttribute('poster')||'','video-tag');
+  });
+  // <video><source src="...">
+  doc.querySelectorAll('video source[src]').forEach(el=>{
+    const video=el.closest('video');
+    add(el.getAttribute('src'),el.getAttribute('type')||'',video?.getAttribute('poster')||'','source-tag');
+  });
+  // <video> without src but with data attributes
+  doc.querySelectorAll('video[data-src],video[data-video-src]').forEach(el=>{
+    add(el.getAttribute('data-src')||el.getAttribute('data-video-src'),'',el.getAttribute('poster')||'','data-attr');
+  });
+  // og:video meta
+  const ogv=doc.querySelector('meta[property="og:video"],meta[property="og:video:url"]');
+  if(ogv)add(ogv.getAttribute('content'),'','','og:video');
+  // Embeds (YouTube, Vimeo, Dailymotion)
+  doc.querySelectorAll('iframe[src]').forEach(el=>{
+    const src=el.getAttribute('src')||el.getAttribute('data-src')||'';
+    if(/youtube\.com\/embed|youtu\.be|youtube-nocookie\.com\/embed/i.test(src)){
+      const url=resolveUrl(src,base);if(url&&!vidMap.has(url))vidMap.set(url,{url,name:'YouTube',type:'embed',poster:null,from:'youtube',downloadable:false,embedPlatform:'YouTube'});
+    }
+    if(/player\.vimeo\.com/i.test(src)){
+      const url=resolveUrl(src,base);if(url&&!vidMap.has(url))vidMap.set(url,{url,name:'Vimeo',type:'embed',poster:null,from:'vimeo',downloadable:false,embedPlatform:'Vimeo'});
+    }
+    if(/dailymotion\.com\/embed/i.test(src)){
+      const url=resolveUrl(src,base);if(url&&!vidMap.has(url))vidMap.set(url,{url,name:'Dailymotion',type:'embed',poster:null,from:'dailymotion',downloadable:false,embedPlatform:'Dailymotion'});
+    }
+  });
+  // Background video URLs in inline styles or data attributes
+  doc.querySelectorAll('[data-video],[data-background-video],[data-video-url]').forEach(el=>{
+    const src=el.getAttribute('data-video')||el.getAttribute('data-background-video')||el.getAttribute('data-video-url')||'';
+    if(src)add(src,'','','data-attr');
+  });
+  return[...vidMap.values()];
+}
+
+function renderVideos(videos){
+  const g=document.getElementById('vid-grid');g.innerHTML='';
+  document.getElementById('cnt-vid').textContent=videos.length;
+  document.getElementById('sn-vid').textContent=videos.length;
+  document.getElementById('ln-vid-n').textContent=videos.length;
+  if(!videos.length){g.innerHTML='<div class="empty"><div class="ico">&#9654;</div>Aucune vidéo détectée</div>';return;}
+  videos.forEach(v=>{
+    const card=document.createElement('div');card.className='vid-card';
+    const vtype=v.type==='embed'?'embed':(v.type||getVidType(v.url));
+    const pillClass='vt-'+(vtype==='mp4'?'mp4':vtype==='webm'?'webm':vtype==='embed'?'embed':'other');
+    let previewHTML='';
+    if(v.downloadable){
+      const px=proxyUrl(v.url);
+      const posterAttr=v.poster?` poster="${proxyUrl(v.poster)}"`:'';
+      previewHTML=`<video${posterAttr} preload="metadata" muted><source src="${px}"></video>
+        <div class="vid-play" onclick="event.stopPropagation();const vid=this.parentElement.querySelector('video');if(vid.paused){vid.play();this.style.display='none';vid.controls=true;}">
+          <svg viewBox="0 0 24 24"><polygon points="5,3 19,12 5,21"/></svg>
+        </div>`;
+    } else if(v.poster){
+      previewHTML=`<img src="${proxyUrl(v.poster)}" style="width:100%;height:100%;object-fit:cover" onerror="this.style.display='none'"/>
+        <div class="vid-embed-badge">${esc(v.embedPlatform||'Embed')}</div>`;
+    } else {
+      previewHTML=`<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;color:#666;font-size:13px;">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polygon points="5,3 19,12 5,21"/></svg>
+        <div style="margin-top:6px">${esc(v.embedPlatform||vtype.toUpperCase())}</div>
+      </div>`;
+    }
+    card.innerHTML=`
+      <div class="vid-preview">${previewHTML}</div>
+      <div class="vid-meta">
+        <div><span class="vid-type-pill ${pillClass}">${esc(vtype.toUpperCase())}</span><span class="img-from-pill">${esc(v.from)}</span></div>
+        <div class="img-fname" title="${esc(v.url)}">${esc(v.name)}</div>
+        <div class="vid-btns">
+          ${v.downloadable?`<button class="vid-btn primary" onclick="event.stopPropagation();dlVid('${esc(v.url)}','${esc(v.name)}')">
+            <svg width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Télécharger</button>`
+          :`<button class="vid-btn" onclick="event.stopPropagation();window.open('${esc(v.url)}','_blank')">Ouvrir</button>`}
+          <button class="vid-btn" onclick="event.stopPropagation();navigator.clipboard.writeText('${esc(v.url)}');toast('URL copiée!')">URL</button>
+        </div>
+      </div>`;
+    g.appendChild(card);
+  });
+}
+function dlVid(url,name){const a=document.createElement('a');a.href=proxyUrl(url);a.download=name||'video.mp4';document.body.appendChild(a);a.click();document.body.removeChild(a);}
+
 // ── FONTS ──
 function extractFonts(css,doc){
   const set=new Set();const re=/font-family\s*:\s*([^;}{]+)/gi;let m;
@@ -760,7 +886,7 @@ function copyCode(){const t=document.getElementById('codebody').textContent;if(!
 function dlSVG(){if(D.svg)dl('logo.svg',D.svg,'image/svg+xml');else toast('Pas de SVG','✗');}
 function dlPNG(){if(D.pngUrl){const a=document.createElement('a');a.href=proxyUrl(D.pngUrl);a.download='logo.png';a.click();}else toast('Pas de PNG','✗');}
 function dlCSS(){const c=D.colors||{};const lines=[':root {'];(c.top5||[]).forEach((col,i)=>lines.push(`  --color-primary-${i+1}: ${col.hex};`));(c.all||[]).forEach((col,i)=>lines.push(`  --color-${i+1}: ${col.hex};`));D.fonts.forEach((f,i)=>lines.push(`  --font-${i+1}: '${f}', sans-serif;`));lines.push('}');dl('styleextract.css',lines.join('\n'),'text/css');toast('CSS exporté!');}
-function dlJSON(){const c=D.colors||{};dl('styleextract.json',JSON.stringify({url:D.url,logo:{svg:D.svg?'<SVG_DATA>':null,png:D.pngUrl||null},top5Colors:(c.top5||[]).map(c=>c.hex),allColors:(c.all||[]).map(c=>c.hex),fonts:D.fonts,images:{backgrounds:D.images?.bgs?.length||0,photos:D.images?.phs?.length||0}},null,2),'application/json');toast('JSON exporté!');}
+function dlJSON(){const c=D.colors||{};dl('styleextract.json',JSON.stringify({url:D.url,logo:{svg:D.svg?'<SVG_DATA>':null,png:D.pngUrl||null},top5Colors:(c.top5||[]).map(c=>c.hex),allColors:(c.all||[]).map(c=>c.hex),fonts:D.fonts,images:{backgrounds:D.images?.bgs?.length||0,photos:D.images?.phs?.length||0},videos:(D.videos||[]).map(v=>({url:v.url,type:v.type,from:v.from,downloadable:v.downloadable}))},null,2),'application/json');toast('JSON exporté!');}
 function dl(n,c,m){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:m}));a.download=n;a.click();}
 
 // ── MAIN ──
@@ -778,7 +904,7 @@ async function run(){
   document.getElementById('dl-svg-btn').style.display='none';
   document.getElementById('dl-png-btn').style.display='none';
   document.getElementById('btngo').disabled=true;
-  D={svg:null,pngUrl:null,svgs:[],colors:{top5:[],all:[]},images:{bgs:[],phs:[],all:[]},fonts:[],url};
+  D={svg:null,pngUrl:null,svgs:[],colors:{top5:[],all:[]},images:{bgs:[],phs:[],all:[]},fonts:[],videos:[],url};
 
   try{
     showSt('Vérification du serveur…',3);
@@ -827,6 +953,9 @@ async function run(){
 
     D.fonts=extractFonts(allCSS,doc);
 
+    showSt('Extraction des vidéos…',88);
+    D.videos=extractVideos(doc,base.href);
+
     showSt('Rendu…',94);
     if(D.svg||D.pngUrl)renderLogo({svg:D.svg,png:D.pngUrl,source:logoData.source});
     else document.getElementById('nologo').classList.add('on');
@@ -836,6 +965,7 @@ async function run(){
     document.getElementById('ln-col-n').textContent=D.colors.all.length;
     renderImages(D.images);
     renderFonts(D.fonts);
+    renderVideos(D.videos);
 
     document.getElementById('site-card').classList.add('on');
     document.getElementById('left-nav').style.display='flex';

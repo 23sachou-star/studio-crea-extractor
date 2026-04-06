@@ -109,7 +109,7 @@ app.get('/fetch', async (req, res) => {
     const ct = r.headers['content-type'] || 'text/plain; charset=utf-8';
     res.set('Content-Type', ct);
     res.set('X-Final-Url', r.url);
-    if ((ct.includes('image/') && !ct.includes('svg')) || ct.includes('font/') || ct.includes('application/font') || ct.includes('application/octet-stream') || ct.includes('application/x-font')) res.send(r.buffer);
+    if ((ct.includes('image/') && !ct.includes('svg')) || ct.includes('font/') || ct.includes('application/font') || ct.includes('application/octet-stream') || ct.includes('application/x-font') || ct.includes('video/') || ct.includes('audio/')) res.send(r.buffer);
     else res.send(r.body);
   } catch (err) {
     console.error('[fetch]', err.message);
