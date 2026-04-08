@@ -100,6 +100,54 @@ function fetchRaw(targetUrl, redirects = 0) {
 // ─── /health — heartbeat ─────────────────────────────────────────────────────
 app.get('/health', (req, res) => res.json({ ok: true }));
 
+// ─── /download — streaming binary download (videos, fonts, etc.) ─────────────
+app.get('/download', (req, res) => {
+  const target = req.query.url;
+  const fname  = req.query.name || 'file';
+  if (!target) return res.status(400).json({ error: 'Missing url' });
+
+  const doFetch = (targetUrl, redirects = 0) => {
+    if (redirects > 10) { res.status(502).json({ error: 'Too many redirects' }); return; }
+    let parsed;
+    try { parsed = new URL(targetUrl); } catch(e) { res.status(400).json({ error: 'Bad URL' }); return; }
+
+    const isHttps   = parsed.protocol === 'https:';
+    const transport = isHttps ? https : http;
+
+    const options = {
+      hostname: parsed.hostname,
+      port    : parsed.port || (isHttps ? 443 : 80),
+      path    : parsed.pathname + parsed.search,
+      method  : 'GET',
+      timeout : 120000,
+      headers : {
+        'User-Agent' : 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        'Accept'     : '*/*',
+        'Connection' : 'keep-alive',
+      },
+    };
+
+    const upstream = transport.request(options, (upRes) => {
+      if ([301,302,303,307,308].includes(upRes.statusCode) && upRes.headers.location) {
+        upRes.resume();
+        try { return doFetch(new URL(upRes.headers.location, targetUrl).href, redirects + 1); }
+        catch { /* fall through */ }
+      }
+      const ct = upRes.headers['content-type'] || 'application/octet-stream';
+      const cl = upRes.headers['content-length'];
+      res.set('Content-Type', ct);
+      res.set('Content-Disposition', `attachment; filename="${encodeURIComponent(fname)}"`);
+      if (cl) res.set('Content-Length', cl);
+      // Stream directly — no decompression, no buffering
+      upRes.pipe(res);
+    });
+    upstream.on('timeout', () => { upstream.destroy(); if (!res.headersSent) res.status(504).json({ error: 'Timeout' }); });
+    upstream.on('error', (err) => { if (!res.headersSent) res.status(502).json({ error: err.message }); });
+    upstream.end();
+  };
+  doFetch(target);
+});
+
 // ─── /fetch — universal proxy ─────────────────────────────────────────────────
 app.get('/fetch', async (req, res) => {
   const target = req.query.url;
