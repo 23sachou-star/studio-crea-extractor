@@ -18,6 +18,10 @@ const http    = require('http');
 const https   = require('https');
 const zlib    = require('zlib');
 const { URL } = require('url');
+const os      = require('os');
+const { spawn } = require('child_process');
+let ffmpegPath;
+try { ffmpegPath = require('ffmpeg-static'); } catch { ffmpegPath = null; }
 
 const app  = express();
 const PORT = process.env.PORT || 3333;
@@ -146,6 +150,79 @@ app.get('/download', (req, res) => {
     upstream.end();
   };
   doFetch(target);
+});
+
+// ─── /convert — download + convert any video to MP4 ──────────────────────────
+app.get('/convert', async (req, res) => {
+  const target = req.query.url;
+  const fname  = (req.query.name || 'video').replace(/\.[^.]+$/, '') + '.mp4';
+  if (!target) return res.status(400).json({ error: 'Missing url' });
+
+  // If ffmpeg not available, fallback to direct download
+  if (!ffmpegPath) {
+    console.log('[convert] ffmpeg not available, fallback to direct stream');
+    return res.redirect(`/download?url=${encodeURIComponent(target)}&name=${encodeURIComponent(fname)}`);
+  }
+
+  const tmpIn  = path.join(os.tmpdir(), `sce_in_${Date.now()}_${Math.random().toString(36).slice(2)}`);
+  const tmpOut = path.join(os.tmpdir(), `sce_out_${Date.now()}_${Math.random().toString(36).slice(2)}.mp4`);
+
+  try {
+    // Step 1: Download source video
+    console.log('[convert] Downloading:', target.substring(0, 80));
+    const data = await fetchRaw(target);
+    fs.writeFileSync(tmpIn, data.buffer);
+    console.log('[convert] Downloaded:', (data.buffer.length / 1024 / 1024).toFixed(1), 'MB');
+
+    // Check if already valid MP4
+    const ct = data.headers['content-type'] || '';
+    const isMP4 = ct.includes('video/mp4') || target.toLowerCase().includes('.mp4');
+
+    if (isMP4) {
+      // Already MP4 — serve directly, no conversion needed
+      res.set('Content-Type', 'video/mp4');
+      res.set('Content-Disposition', `attachment; filename="${encodeURIComponent(fname)}"`);
+      res.set('Content-Length', data.buffer.length);
+      fs.unlinkSync(tmpIn);
+      return res.send(data.buffer);
+    }
+
+    // Step 2: Convert to MP4 with ffmpeg
+    console.log('[convert] Converting to MP4…');
+    await new Promise((resolve, reject) => {
+      const ff = spawn(ffmpegPath, [
+        '-i', tmpIn,
+        '-c:v', 'libx264', '-preset', 'fast', '-crf', '23',
+        '-c:a', 'aac', '-b:a', '128k',
+        '-movflags', '+faststart',
+        '-y', tmpOut
+      ]);
+      let stderr = '';
+      ff.stderr.on('data', d => stderr += d.toString());
+      ff.on('close', code => {
+        if (code === 0) resolve();
+        else reject(new Error('ffmpeg exit ' + code + ': ' + stderr.slice(-200)));
+      });
+      ff.on('error', reject);
+    });
+
+    // Step 3: Stream result
+    const stat = fs.statSync(tmpOut);
+    console.log('[convert] Done:', (stat.size / 1024 / 1024).toFixed(1), 'MB');
+    res.set('Content-Type', 'video/mp4');
+    res.set('Content-Disposition', `attachment; filename="${encodeURIComponent(fname)}"`);
+    res.set('Content-Length', stat.size);
+    const stream = fs.createReadStream(tmpOut);
+    stream.pipe(res);
+    stream.on('end', () => { try { fs.unlinkSync(tmpIn); fs.unlinkSync(tmpOut); } catch {} });
+    stream.on('error', () => { try { fs.unlinkSync(tmpIn); fs.unlinkSync(tmpOut); } catch {} });
+
+  } catch (err) {
+    console.error('[convert]', err.message);
+    try { fs.unlinkSync(tmpIn); } catch {}
+    try { fs.unlinkSync(tmpOut); } catch {}
+    if (!res.headersSent) res.status(502).json({ error: err.message });
+  }
 });
 
 // ─── /fetch — universal proxy ─────────────────────────────────────────────────

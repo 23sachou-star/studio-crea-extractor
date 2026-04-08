@@ -801,7 +801,7 @@ function renderVideos(videos){
     g.appendChild(card);
   });
 }
-function dlVid(url,name){const a=document.createElement('a');a.href=`${API}/download?url=${encodeURIComponent(url)}&name=${encodeURIComponent(name||'video.mp4')}`;a.download=name||'video.mp4';document.body.appendChild(a);a.click();document.body.removeChild(a);}
+function dlVid(url,name){const n=(name||'video').replace(/\.[^.]+$/,'')+'.mp4';const a=document.createElement('a');a.href=`${API}/convert?url=${encodeURIComponent(url)}&name=${encodeURIComponent(n)}`;a.download=n;document.body.appendChild(a);a.click();document.body.removeChild(a);}
 
 // ── FONTS ──
 function extractFonts(css,doc){
